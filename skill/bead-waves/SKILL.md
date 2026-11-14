@@ -26,8 +26,10 @@ subagent({ workflow: "<abs path>/wave-workflow.js", args: {
 
 ## Names
 - `agent:` is a catalog role (`worker`, `reviewer`, `scout`, `researcher`), not
-  a free label. `model:` must be a name the gateway serves (e.g. `claude-sonnet-5`,
-  `nflx-openai/gpt-5.6-terra`, `-sol`), not a vendor API id.
+  a free label. `model:` must be a name the gateway serves. Never copy an id
+  from this file or from memory: ids change by version. "Terra" and "Sol" name
+  tiers, not ids. Reuse the alias family of your own session model (`echo
+  $PI_MODEL`); an "Unknown subagent model" error lists the closest real entries.
 - Probe an unfamiliar agent or model with a one-line `scout` dispatch before
   fanning out; a listed model can still 404, and each provider is its own
   namespace.

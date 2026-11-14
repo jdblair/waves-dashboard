@@ -1,10 +1,20 @@
 # bead-waves: shared rules (read first)
 
 Invoking the skill is the grant of autonomy: pick beads from `bd ready` by
-priority (up to 5, small ones preferred; a smaller wave beats padding it), say
-what and why, continue. Skip epics and beads that need the owner's decision,
-credentials or access; list them as skipped with the reason.
+priority (up to 5, small ones preferred). Aim for at least 3 when that many are
+eligible; fewer only when the rest are epics, or need the owner's decision,
+credentials or access. Do not pad with beads that fail those tests. Say what
+and why, list every skipped bead with its reason, continue.
 `/bead-waves <ids>` works those instead. Detail: `bead-waves-reference.md`.
+
+Before picking, `bd show` each candidate and read its text for "owner
+approved", "filing only", "ask first", "needs John", or a pending decision (a
+label alone does not show these). A design or mock-up bead whose deliverable is
+options plus a recommendation is eligible; only its implementation is gated.
+
+If a file this skill points to is missing, say so in your report and carry on
+with what you have. Never write output somewhere other than the path you were
+given without asking.
 
 ## Roles
 You are the **coordinator**; your context is re-read every turn, so protect it.
