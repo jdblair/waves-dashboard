@@ -5,7 +5,7 @@ description: Close many issues in one session by working up to 5 at a time in pa
 
 # bead-waves (Claude Code)
 
-**Read `/Users/jblair/src/waves-dashboard/skill/bead-waves-common.md` first**: the
+**Read `bead-waves-common.md` (one directory up from this file) first**: the
 rules. This file is only the Claude Code tool mapping.
 
 ## Dispatch a wave
