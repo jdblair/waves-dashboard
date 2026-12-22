@@ -33,7 +33,12 @@ scope, when to park); the protocol is the runner's.
 - Never read a file over ~50 KB whole (e.g. `docs/design/README.md`): grep
   headings, read the section. Put this in every agent prompt.
 - Tail test output only (test commands: the project's CLAUDE.md); batch `bd` calls into one shell call.
-- After 3 waves or ~200k tokens, recommend a restart at a wave boundary.
+- **No session wave limit; the owner tracks context** (owner, 2026-11-26).
+  Keep running waves in one session; don't suggest a restart on wave count or
+  context size. When the owner asks for a handoff, do it at a wave boundary
+  (never mid-wave): beads synced, plus a short summary of what is merged,
+  deployed, planned and waiting on the owner, so a new session can pick up
+  from `bd` alone.
 
 ## Models (state each bead's model in your picks)
 - **Cheap tier by default** (Sonnet; Terra on pi), 3 or 4 beads in 5: clear

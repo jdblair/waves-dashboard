@@ -46,14 +46,14 @@ coordinator 26%, review 10%, fix agents 5%. The levers, biggest first:
 - **No separate fix agents.** Apply review fixes yourself (or send them back
   to the bead's own agent with SendMessage while its context is warm); fresh
   fix agents cost ~0.69M each, mostly re-reading code.
-- **Recommend a restart: after 3 waves in one session, or once your context
-  passes ~200k tokens (or the harness has compacted it once), whichever
-  comes first.** Past ~200k each coordinator turn costs 30 to 40k. At the
-  next wave boundary (never mid-wave), tell the owner plainly, with the
-  reason, and offer the handoff: end-of-wave sweep done, beads synced, a
-  short summary of what is merged, deployed, planned and waiting on the
-  owner, so a new session can pick up from `bd` alone. Recommend once per
-  boundary; the owner decides. **Batch bookkeeping**: one Bash call
+- **No session wave limit; the owner tracks context** (owner, 2026-11-26;
+  replaces "recommend a restart after 3 waves or ~200k"). With a 1M window
+  and idle compaction, keep running waves in one session; don't suggest a
+  restart on wave count or context size. When the owner asks for a
+  handoff, do it at a wave boundary (never mid-wave): end-of-wave sweep
+  done, beads synced, a short summary of what is merged, deployed, planned
+  and waiting on the owner, so a new session can pick up from `bd` alone.
+  **Batch bookkeeping**: one Bash call
   for several `wave` and `bd` commands, not one turn each (bookkeeping was
   22% of coordinator spend).
 - **Split big beads** (owner, 2026-10-30): cache reads grow with turns times
