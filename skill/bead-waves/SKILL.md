@@ -5,7 +5,7 @@ description: Close many issues in one session by working up to 5 at a time in pa
 
 # bead-waves (pi)
 
-**Read `bead-waves-common.md` (one directory up from this file) first**: the
+**Read `bead-waves-common.md` (in this skill's directory) first**: the
 rules. This file is only the pi tool mapping.
 
 ## Dispatch a wave
