@@ -21,10 +21,13 @@ rules. This file is only the Claude Code tool mapping.
    read `~/.claude/skills/bead-waves/bead-waves-common.md` and follow it." Then:
    the wave name, the roster (id, model, goal, files), the review decision, test
    commands, no push, never touch another session's code, and steps 4 and 5.
-4. The runner spawns workers with `Agent`, `isolation: "worktree"` and `model`
-   per bead; merges in order; runs tests; spawns a fresh `opus` reviewer; sends
-   findings to the owning worker with `SendMessage`; re-runs tests; closes beads;
-   removes merged worktrees.
+4. For each bead the runner runs `git -C <repo> worktree add -b wip/<id>
+   <repo>/.claude/worktrees/<id> HEAD`, then spawns the worker with `Agent` and
+   `model`, telling it to work only there. No `isolation: "worktree"`: it uses
+   the repo of the current directory, and by default starts from origin's default
+   branch (unpushed merges missing). The runner merges in order; runs tests;
+   spawns a fresh `opus` reviewer; sends findings to the owning worker with
+   `SendMessage`; re-runs tests; closes beads; removes merged worktrees.
 5. Runner bookkeeping:
    - every agent: `wave model <N> <id> <model>` at spawn, and `wave tokens <N>
      <id> <count>` from its completion notification, with `--add` for a retry or
