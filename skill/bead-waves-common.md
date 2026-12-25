@@ -57,10 +57,12 @@ scope, when to park); the protocol is the runner's.
 - Tail test output only (test commands: the project's CLAUDE.md); batch `bd` calls into one shell call.
 - **No session wave limit; the owner tracks context** (owner, 2026-11-26).
   Keep running waves in one session; don't suggest a restart on wave count or
-  context size. When the owner asks for a handoff, do it at a wave boundary
-  (never mid-wave): beads synced, plus a short summary of what is merged,
-  deployed, planned and waiting on the owner, so a new session can pick up
-  from `bd` alone.
+  context size. Auto-compact in the coordinator session works well and allows
+  long unattended runs: after a compact, re-read this skill and pick up from
+  `bd` and `wave check`. When the owner asks for a handoff, do it at a wave
+  boundary (never mid-wave): beads synced, plus a short summary of what is
+  merged, deployed, planned and waiting on the owner, so a new session can pick
+  up from `bd` alone.
 
 ## Models (state each bead's model in your picks)
 Choose by complexity and risk; spend tokens efficiently. Always pass `model`.
@@ -87,8 +89,9 @@ Choose by complexity and risk; spend tokens efficiently. Always pass `model`.
 
 ## Stopping
 Stop between waves, never mid-wave. A parked bead returns with its question for
-the owner. "As many as possible" is not a stopping rule: ask for a cap. A stated
-budget is binding.
+the owner. If asked for "as many as possible", keep running waves until
+no eligible beads are left; don't stop to ask for a cap. A stated budget is
+binding.
 
 ## End of wave (the runner, or the coordinator if the runner has no shell)
 Sweep merged worktrees, never mid-wave. `rm <worktree>/ui/node_modules` (no

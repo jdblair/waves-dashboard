@@ -34,9 +34,10 @@ rules. This file is only the Claude Code tool mapping.
    and their branches.
 5. Runner bookkeeping:
    - every agent: `wave model <N> <id> <model>` at spawn, and `wave tokens <N>
-     <id> <count>` from its completion notification, with `--add` for a retry or
-     fix round. The reviewer's id is `review`. One model is kept per id, so name
-     both in the report after an escalation;
+     <id> <count>` from its completion notification. The same agent resumed for
+     fixes: record again without `--add` (its new count includes the old one). A
+     fresh agent on the same bead: `--add`. The reviewer's id is `review`. One
+     model is kept per id, so name both in the report after an escalation;
    - `wave merge start <N>` before merging, `wave merge done <N>` after;
    - if reviewed, `wave review start <N>` when the reviewer is spawned, `wave
      review done <N> --findings F --fixed M` once fixes are in;

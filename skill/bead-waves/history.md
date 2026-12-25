@@ -90,9 +90,9 @@ coordinator 26%, review 10%, fix agents 5%. The levers, biggest first:
 Stop between waves, never mid-flight (a killed wave loses everything spent
 on it); when triage turns up only trivia; or when a review finds no
 correctness defects, since the next one is insurance. Treat a stated budget
-("two waves") as binding. **"As many as possible" is not a stopping rule**,
-and the owner's usage is invisible from here, so ask for a cap when
-sustained work is implied.
+("two waves") as binding. **Asked for "as many as possible"**, keep going until
+no eligible beads are left; don't stop to ask for a cap (owner, 2026-12-25;
+replaces "ask for a cap").
 
 ## Choosing a model
 
