@@ -535,13 +535,16 @@ whichever way REVERSE points."
 
 ;;; Totals
 
-(defun waves-dashboard--agent-id-p (id)
-  "Non-nil when ID names an agent that is not a bead.
+(defun waves-dashboard--agent-id-p (id w)
+  "Non-nil when ID, recorded for wave W, names an agent, not a bead.
 Models and tokens are recorded per id: a bead's, `runner' for the
 wave-runner, `review' for the reviewer, or `review-N' for a further
-one.  A bead id that only contains such a word is still a bead."
+one.  A bead id that only contains such a word is still a bead, and
+so is any id among W's own beads, such as `review-309'."
   (let ((case-fold-search nil))
-    (string-match-p "\\`\\(?:runner\\|review\\(?:-[0-9]+\\)?\\)\\'" id)))
+    (and (string-match-p "\\`\\(?:runner\\|review\\(?:-[0-9]+\\)?\\)\\'" id)
+         (not (seq-find (lambda (b) (equal (alist-get 'id b) id))
+                        (waves-dashboard-wave-beads w))))))
 
 (defun waves-dashboard--wave-token-sum (w)
   "Return the tokens recorded for wave W, or nil if none.
@@ -575,7 +578,7 @@ bead cover beads only."
                         when sum collect (cons w sum)))
          (beads (cl-loop for (w . _) in sums
                          append (cl-loop for (id . n) in (waves-dashboard-wave-tokens w)
-                                         unless (waves-dashboard--agent-id-p id)
+                                         unless (waves-dashboard--agent-id-p id w)
                                          collect n))))
     (if (null sums)
         (list "  Tokens  none recorded (wave tokens <wave> <id> <count>)")
@@ -1003,7 +1006,7 @@ list of vnodes, show when it is not folded."
   "Return the tags of wave W's reviewers, `review' first.
 Further reviewers' tags are prefixed with their id."
   (let ((ids (seq-filter
-              (lambda (id) (and (waves-dashboard--agent-id-p id)
+              (lambda (id) (and (waves-dashboard--agent-id-p id w)
                                 (not (equal id "runner"))))
               (delete-dups
                (mapcar #'car (append (waves-dashboard-wave-models w)

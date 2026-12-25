@@ -373,10 +373,21 @@ EXTRA-BEADS are added as they are."
 
 (ert-deftest waves-dashboard-agent-ids ()
   (dolist (id '("runner" "review" "review-2" "review-10"))
-    (should (waves-dashboard--agent-id-p id)))
+    (should (waves-dashboard--agent-id-p id (waves-dashboard-wave--make))))
   (dolist (id '("review-app-12" "runner-3" "review-2a" "review-" "demo-review"
                 "demo-runner" "reviewer" "Review" "review.1"))
-    (should-not (waves-dashboard--agent-id-p id))))
+    (should-not (waves-dashboard--agent-id-p id (waves-dashboard-wave--make)))))
+
+(ert-deftest waves-dashboard-member-bead-is-not-an-agent ()
+  (let ((w (wdt--wave "6" (wdt--model '(("wave.6.tokens.review-309" . "10000")
+                                        ("wave.6.tokens.review-2" . "30000"))))))
+    (push '((id . "review-309")) (waves-dashboard-wave-beads w))
+    (should (equal (waves-dashboard--tokens-lines (list w))
+                   '("  Tokens  40k across 1 waves · 1 beads · 10k per bead")))
+    (let ((waves-dashboard--tokens t))
+      (should (equal (mapcar #'substring-no-properties
+                             (waves-dashboard--reviewer-tags w))
+                     '("review-2 [30k]"))))))
 
 (ert-deftest waves-dashboard-tokens-average-skips-agents ()
   (let ((waves (wdt--model '(("wave.6.tokens.demo-r8tq" . "10000")
