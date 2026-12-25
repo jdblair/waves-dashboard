@@ -363,6 +363,56 @@ EXTRA-BEADS are added as they are."
     (should (equal (waves-dashboard--tokens-lines (wdt--model))
                    '("  Tokens  none recorded (wave tokens <wave> <id> <count>)")))))
 
+(defun wdt--render-wave (w tokens)
+  "Return wave W's section as text, token counts shown when TOKENS."
+  (with-temp-buffer
+    (setq waves-dashboard--tokens tokens)
+    (vui--render-vnode (waves-dashboard--wave-vnode
+                        w nil #'ignore (lambda (_ d) (cons nil #'ignore))))
+    (buffer-string)))
+
+(ert-deftest waves-dashboard-agent-ids ()
+  (dolist (id '("runner" "review" "review-2" "review-10"))
+    (should (waves-dashboard--agent-id-p id)))
+  (dolist (id '("review-app-12" "runner-3" "review-2a" "review-" "demo-review"
+                "demo-runner" "reviewer" "Review" "review.1"))
+    (should-not (waves-dashboard--agent-id-p id))))
+
+(ert-deftest waves-dashboard-tokens-average-skips-agents ()
+  (let ((waves (wdt--model '(("wave.6.tokens.demo-r8tq" . "10000")
+                             ("wave.6.tokens.review-app-12" . "30000")
+                             ("wave.6.tokens.runner" . "100000")
+                             ("wave.6.tokens.review" . "200000")
+                             ("wave.6.tokens.review-2" . "300000")))))
+    (should (equal (waves-dashboard--tokens-lines waves)
+                   '("  Tokens  640k across 1 waves · 2 beads · 20k per bead")))
+    (should (string-search "(7) [640k]"
+                           (wdt--render-wave (wdt--wave "6" waves) t)))))
+
+(ert-deftest waves-dashboard-runner-line-without-review ()
+  (let ((w (wdt--wave "6" (wdt--model '(("wave.6.model.runner" . "opus")
+                                        ("wave.6.tokens.runner" . "30000"))))))
+    (should (string-match-p "^    Runner \\[opus\\]$" (wdt--render-wave w nil)))
+    (should (string-match-p "^    Runner \\[opus 30k\\]$"
+                            (wdt--render-wave w t)))
+    (should-not (string-search "Review" (wdt--render-wave w t)))))
+
+(ert-deftest waves-dashboard-further-reviewers-shown ()
+  (let* ((kv '(("wave.6.model.review-10" . "haiku")
+               ("wave.6.model.review-2" . "sonnet")
+               ("wave.6.tokens.review-2" . "20000")
+               ("wave.6.model.review" . "opus")
+               ("wave.6.tokens.review" . "90000")))
+         (started '("wave.6.review.started" . "2026-10-20T10:00:00Z"))
+         (tags "\\[opus 90k\\] · review-2 \\[sonnet 20k\\] · review-10 \\[haiku\\]$"))
+    (should (string-match-p
+             (concat "^    Review started .* · " tags)
+             (wdt--render-wave (wdt--wave "6" (wdt--model (cons started kv))) t)))
+    ;; Recorded without `wave review start': still shown.
+    (should (string-match-p
+             (concat "^    Review " tags)
+             (wdt--render-wave (wdt--wave "6" (wdt--model kv)) t)))))
+
 (ert-deftest waves-dashboard-sorted-beads ()
   (let* ((waves (wdt--model '(("wave.6.tokens.demo-r8tq" . "500")
                               ("wave.6.model.demo-r8tq" . "sonnet"))))

@@ -535,17 +535,24 @@ whichever way REVERSE points."
 
 ;;; Totals
 
+(defun waves-dashboard--agent-id-p (id)
+  "Non-nil when ID names an agent that is not a bead.
+Models and tokens are recorded per id: a bead's, `runner' for the
+wave-runner, `review' for the reviewer, or `review-N' for a further
+one.  A bead id that only contains such a word is still a bead."
+  (let ((case-fold-search nil))
+    (string-match-p "\\`\\(?:runner\\|review\\(?:-[0-9]+\\)?\\)\\'" id)))
+
 (defun waves-dashboard--wave-token-sum (w)
-  "Return (TOTAL . REVIEW) tokens recorded for wave W, or nil if none.
-TOTAL includes the reviewer, recorded under the id `review'."
+  "Return the tokens recorded for wave W, or nil if none.
+The sum includes the runner's and the reviewers'."
   (when-let* ((tokens (waves-dashboard-wave-tokens w)))
-    (cons (apply #'+ (mapcar #'cdr tokens))
-          (cdr (assoc "review" tokens)))))
+    (apply #'+ (mapcar #'cdr tokens))))
 
 (defun waves-dashboard--wave-tokens-text (w)
   "Return the token total suffix for wave W's heading, or nil if none."
   (when-let* ((sum (waves-dashboard--wave-token-sum w)))
-    (concat " " (waves-dashboard--tag nil (car sum)))))
+    (concat " " (waves-dashboard--tag nil sum))))
 
 (defvar waves-dashboard--tokens)   ; buffer-local, defined with the view state
 
@@ -560,25 +567,25 @@ SPENT shows only while the token toggle is on."
       (propertize (format "[%s]" tag) 'face 'waves-dashboard-totals))))
 
 (defun waves-dashboard--tokens-lines (waves)
-  "Return the token header line for WAVES: the overall total."
+  "Return the token header line for WAVES: the overall total.
+The total includes every agent; the bead count and the average per
+bead cover beads only."
   (let* ((sums (cl-loop for w in waves
                         for sum = (waves-dashboard--wave-token-sum w)
                         when sum collect (cons w sum)))
          (beads (cl-loop for (w . _) in sums
-                         sum (cl-count-if-not (lambda (p) (equal (car p) "review"))
-                                              (waves-dashboard-wave-tokens w)))))
+                         append (cl-loop for (id . n) in (waves-dashboard-wave-tokens w)
+                                         unless (waves-dashboard--agent-id-p id)
+                                         collect n))))
     (if (null sums)
         (list "  Tokens  none recorded (wave tokens <wave> <id> <count>)")
       (list
        (format "  Tokens  %s across %d waves · %d beads · %s per bead"
-               (waves-dashboard--fmt-tokens (apply #'+ (mapcar #'cadr sums)))
-               (length sums) beads
-               (if (> beads 0)
+               (waves-dashboard--fmt-tokens (apply #'+ (mapcar #'cdr sums)))
+               (length sums) (length beads)
+               (if beads
                    (waves-dashboard--fmt-tokens
-                    (round (cl-loop for (w . _) in sums
-                                    sum (cl-loop for (id . n) in (waves-dashboard-wave-tokens w)
-                                                 unless (equal id "review") sum n))
-                           beads))
+                    (round (apply #'+ beads) (length beads)))
                  "-"))))))
 
 (defun waves-dashboard--tokens-vnode (waves on)
@@ -987,8 +994,30 @@ list of vnodes, show when it is not folded."
   "Non-nil when every bead in BEADS is closed."
   (cl-every (lambda (b) (equal (alist-get 'status b) "closed")) beads))
 
+(defun waves-dashboard--agent-tag (w id)
+  "Return the model and token tag recorded for ID in wave W, or nil."
+  (waves-dashboard--tag (cdr (assoc id (waves-dashboard-wave-models w)))
+                        (cdr (assoc id (waves-dashboard-wave-tokens w)))))
+
+(defun waves-dashboard--reviewer-tags (w)
+  "Return the tags of wave W's reviewers, `review' first.
+Further reviewers' tags are prefixed with their id."
+  (let ((ids (seq-filter
+              (lambda (id) (and (waves-dashboard--agent-id-p id)
+                                (not (equal id "runner"))))
+              (delete-dups
+               (mapcar #'car (append (waves-dashboard-wave-models w)
+                                     (waves-dashboard-wave-tokens w)))))))
+    (delq nil
+          (mapcar (lambda (id)
+                    (when-let* ((tag (waves-dashboard--agent-tag w id)))
+                      (if (equal id "review") tag (concat id " " tag))))
+                  (sort ids #'string-version-lessp)))))
+
 (defun waves-dashboard--phase-lines (w)
-  "Return one text line per review or merge phase recorded for wave W."
+  "Return the text lines for wave W's runner, review and merge.
+The runner and reviewers get a line when their model or tokens show,
+the review and merge also when their phase is recorded."
   (cl-flet ((line (label started end-word ended extra)
               (concat "    " label " started " (waves-dashboard--fmt-time started)
                       (if ended
@@ -1000,17 +1029,18 @@ list of vnodes, show when it is not folded."
                         ""))))
     (delq nil
           (list
-           (when (or (waves-dashboard-wave-review-started w)
-                     (waves-dashboard-wave-review-finished w))
-             (line "Review" (waves-dashboard-wave-review-started w)
-                   "finished" (waves-dashboard-wave-review-finished w)
-                   (string-join
-                    (delq nil
-                          (list (waves-dashboard--findings-text w)
-                                (waves-dashboard--tag
-                                 (cdr (assoc "review" (waves-dashboard-wave-models w)))
-                                 (cdr (assoc "review" (waves-dashboard-wave-tokens w))))))
-                    " · ")))
+           (when-let* ((tag (waves-dashboard--agent-tag w "runner")))
+             (concat "    Runner " tag))
+           (let ((tags (waves-dashboard--reviewer-tags w)))
+             (cond
+              ((or (waves-dashboard-wave-review-started w)
+                   (waves-dashboard-wave-review-finished w))
+               (line "Review" (waves-dashboard-wave-review-started w)
+                     "finished" (waves-dashboard-wave-review-finished w)
+                     (string-join
+                      (delq nil (cons (waves-dashboard--findings-text w) tags))
+                      " · ")))
+              (tags (concat "    Review " (string-join tags " · ")))))
            (when (or (waves-dashboard-wave-merge-started w)
                      (waves-dashboard-wave-merge-completed w))
              (line "Merge" (waves-dashboard-wave-merge-started w)
