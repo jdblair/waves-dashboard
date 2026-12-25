@@ -97,3 +97,9 @@ binding.
 Sweep merged worktrees, never mid-wave. `rm <worktree>/ui/node_modules` (no
 trailing slash) before `git worktree remove --force`, or the main checkout's
 copy is emptied. A stopped child cannot be resumed: see the reference.
+
+**Commit and push after every wave** (owner, 2026-12-25; standing approval), before
+starting the next: the coordinator commits what the wave left (notes, never
+another session's changes), pushes the main branch and syncs beads if a remote is
+set up. Only when the suite is green, never by force, and not where the project's
+CLAUDE.md forbids pushing. This does not approve a deploy.
