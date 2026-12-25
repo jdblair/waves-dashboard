@@ -34,6 +34,9 @@ subagent({ workflow: "<abs path>/wave-workflow.js", args: {
   fanning out; a listed model can still 404, and each provider is its own
   namespace.
 
+## Reviewer cost
+A reviewer has a cost cap: see "Reviewer cost cap" in `bead-waves-reference.md`.
+
 ## Shell-only chores
 The workflow sandbox has no shell: sweep, worktree removal and bookkeeping that
 need bash are done by a shell-capable runner or you (see common, End of wave).
