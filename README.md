@@ -151,7 +151,8 @@ queued and in-flight waves (shipped and done waves stay folded), and everything 
 emoji state icons for text names (`[deployed]`, `[merged]`, `[merging]`,
 `[reviewed]`, `[in review]`, `[closed]`, `[in flight]`, `[queued]`), `g` reloads, `a` toggles auto-refresh (every
 `waves-dashboard-refresh-interval` seconds, 60 by default; only while the
-buffer is visible), `RET` visits the bead at point, `q` quits.
+buffer is visible), `RET` visits the bead at point (on a merge line, in either view,
+it shows the commit in magit, if you have it installed), `q` quits.
 
 Each wave's header shows its state. The first row that applies wins:
 
