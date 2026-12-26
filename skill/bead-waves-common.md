@@ -28,6 +28,15 @@ codes, merges, reviews or fixes, even when a finding looks small. A worker's
 task is only its bead's cold-start brief (goal, files, acceptance, out of
 scope, when to park); the protocol is the runner's.
 
+**When a runner dies, the coordinator starts a new one**; it never finishes the
+wave itself (see "Resume a stopped wave" in the reference).
+
+**Requests between waves:** when the owner asks for a feature or fix in
+conversation, discuss and settle the design in the main thread, then file a bead
+and give it to a subagent (or the next wave). The coordinator edits code itself
+only if the owner says so, or for a trivial change: one file, a few lines, no
+investigation.
+
 ## Worker prompts (the runner writes them; workers see nothing else)
 - State the mechanism, name what is most likely to go wrong, say what is out of
   scope, authorise "no" (a well-evidenced "not safe to land" is a good outcome).
