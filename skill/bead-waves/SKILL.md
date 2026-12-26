@@ -38,7 +38,7 @@ subagent({ workflow: "<abs path>/wave-workflow.js", args: {
 A reviewer has a cost cap: see "Reviewer cost cap" in `bead-waves-reference.md`.
 
 ## Shell-only chores
-The workflow sandbox has no shell: sweep, worktree removal and bookkeeping that
-need bash are done by a shell-capable runner or you (see common, End of wave).
+The workflow sandbox has no shell. When it returns, dispatch one shell-capable
+`worker` for the rest of the runner's job: sweep, bookkeeping, push.
 
 `history.md` is the old long version, for grepping only.
