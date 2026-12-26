@@ -105,3 +105,12 @@ when the suite is green, and never by force. This is the owner's explicit reques
 that the standard beads text in each CLAUDE.md ("Conservative (default)") asks
 for; only a project's own rule against pushing overrides it. It does not approve
 a deploy.
+
+**The final merge to main always happens in a subagent**, never in the
+coordinator, to preserve the main thread's context (owner, 2026-12-26). Normally
+the wave-runner has already done it. If work is still on another branch (the
+session runs on its own branch or worktree), or the push is rejected because the
+remote moved on, spawn a fresh subagent to merge, resolve conflicts, run the
+suite and report in at most ~100 words: merged sha, conflicts and how they were
+resolved, test result. It does not push and never forces. The coordinator reads
+only that report, not the diff or the conflicts, then pushes.
