@@ -524,6 +524,95 @@ EXTRA-BEADS are added as they are."
             (should-not (eq (waves-dashboard--display-adjacent buf nil) first)))
         (kill-buffer buf)))))
 
+;;; Reloading in a running Emacs
+
+(defun wdt--reload-file ()
+  "Load waves-dashboard.el again, as an upgrade does."
+  (load (expand-file-name "../../waves-dashboard.el" wdt--dir) nil t t))
+
+(defmacro wdt--with-dashboard (&rest body)
+  "Run BODY in a mounted dashboard whose load never finishes."
+  `(cl-letf (((symbol-function 'make-process) #'ignore))
+     (with-temp-buffer
+       (waves-dashboard-mode)
+       (setq waves-dashboard--root temporary-file-directory)
+       (cl-letf (((symbol-function 'switch-to-buffer) #'ignore))
+         (vui-mount (vui-component 'waves-dashboard--root-component
+                                   :project-root temporary-file-directory)
+                    (buffer-name)))
+       ,@body)))
+
+(defun wdt--old-struct (struct)
+  "Return STRUCT as older code made it, without its last slot."
+  (apply #'record (cl-loop for i below (1- (length struct))
+                           collect (aref struct i))))
+
+(ert-deftest waves-dashboard-reload-remounts-and-keeps-view-state ()
+  (let ((old (wdt--old-struct (car (wdt--model)))))
+    (wdt--with-dashboard
+     (let ((root (waves-dashboard--root)))
+       (beads-dashboard--bump :collapsed '(("7" . t)))
+       (beads-dashboard--bump :emoji nil)
+       (beads-dashboard--bump :sort 'state)
+       (setq waves-dashboard--last-data (list old))
+       (wdt--reload-file)
+       (should-not (eq (waves-dashboard--root) root))
+       (should-not waves-dashboard--last-data)
+       (let ((state (vui-instance-state (waves-dashboard--root))))
+         (should (equal (plist-get state :collapsed) '(("7" . t))))
+         (should-not (plist-get state :emoji))
+         (should (eq (plist-get state :sort) 'state)))
+       ;; Folding all reads the cache: it must not meet the old struct.
+       (waves-dashboard-collapse-all)))))
+
+(ert-deftest waves-dashboard-reload-silences-old-loads ()
+  (let* (ran
+         (buffer (generate-new-buffer " *wdt-out*"))
+         (proc (make-process :name "waves-dashboard" :buffer buffer
+                             :command '("sleep" "30") :noquery t
+                             :sentinel (lambda (&rest _) (setq ran t)))))
+    (wdt--reload-file)
+    (accept-process-output nil 0.1)
+    (should-not (process-live-p proc))
+    (should-not (buffer-live-p buffer))
+    (should-not ran)))
+
+(ert-deftest waves-dashboard-reload-restarts-auto-refresh ()
+  (wdt--with-dashboard
+   (waves-dashboard-toggle-auto-refresh)
+   (let ((timer waves-dashboard--timer))
+     (wdt--reload-file)
+     (should (timerp waves-dashboard--timer))
+     (should-not (memq timer timer-list))
+     (should (memq waves-dashboard--timer timer-list))
+     (waves-dashboard--stop-timer))))
+
+(ert-deftest waves-dashboard-reload-restores-point ()
+  (wdt--with-dashboard
+   (let ((inhibit-read-only t))
+     (goto-char (point-min))
+     (forward-line 2)
+     (let ((line (line-number-at-pos)))
+       (wdt--reload-file)
+       ;; The new load has not finished: the position is still pending.
+       (should (equal (car (car waves-dashboard--saved-view)) line))
+       (goto-char (point-min))
+       (waves-dashboard--restore-view (current-buffer))
+       (should (= (line-number-at-pos) line))
+       (should-not waves-dashboard--saved-view)))))
+
+(ert-deftest waves-dashboard-reload-binds-missing-keys ()
+  (unwind-protect
+      (progn
+        (keymap-unset waves-dashboard-mode-map "$" t)
+        (keymap-set waves-dashboard-mode-map "e" #'ignore)
+        (wdt--reload-file)
+        (should (eq (keymap-lookup waves-dashboard-mode-map "$")
+                    'waves-dashboard-toggle-tokens))
+        ;; A key the user rebound stays theirs.
+        (should (eq (keymap-lookup waves-dashboard-mode-map "e") 'ignore)))
+    (keymap-set waves-dashboard-mode-map "e" #'waves-dashboard-toggle-emoji)))
+
 ;;; Review and merge phases
 
 (defun wdt--phase-wave (kv &optional status)
