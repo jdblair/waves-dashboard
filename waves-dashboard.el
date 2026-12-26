@@ -53,6 +53,8 @@
 (require 'beads-dashboard)
 
 (declare-function beads-show "beads-command-show")
+;; magit is optional: loaded only when a merge line is visited.
+(declare-function magit-show-commit "magit-diff")
 
 (defgroup waves-dashboard nil
   "Bead-waves timeline dashboard."
@@ -654,7 +656,8 @@ Nil when the review recorded neither count."
 
 (defun waves-dashboard--events (waves)
   "Return the chronological event list for WAVES.
-Each event is a plist with :time :wave :kind :id and :text."
+Each event is a plist with :time :wave :kind :id and :text; a
+\"merged\" event also has the merge commit's :sha."
   (let (events)
     (dolist (w waves)
       (let ((name (waves-dashboard-wave-name w)))
@@ -664,6 +667,7 @@ Each event is a plist with :time :wave :kind :id and :text."
                 events))
         (dolist (m (waves-dashboard-wave-merges w))
           (push (list :time (plist-get m :time) :wave name :kind "merged"
+                      :sha (plist-get m :sha)
                       :id (car (plist-get m :ids))
                       :text (let ((s (plist-get m :subject)))
                               (if (string-match "\\`Merge [^:]*: *" s)
@@ -1050,6 +1054,22 @@ the review and merge also when their phase is recorded."
                    "completed" (waves-dashboard-wave-merge-completed w)
                    (waves-dashboard-wave-merge-sha w)))))))
 
+(defun waves-dashboard--show-commit (sha root)
+  "Show commit SHA of the project at ROOT in magit."
+  ;; A message, not `user-error': vui turns an error signalled in a button
+  ;; callback into a warning buffer.
+  (if (or (fboundp 'magit-show-commit) (require 'magit nil t))
+      (let ((default-directory root))
+        (magit-show-commit sha))
+    (message "Install magit to view commit %s" sha)))
+
+(defun waves-dashboard--merge-button (line sha)
+  "Return LINE as a button showing commit SHA of this dashboard's project."
+  ;; Read the root now, while rendering in the dashboard buffer.
+  (let ((root (or waves-dashboard--root default-directory)))
+    (beads-section--plain-button
+     line (lambda () (waves-dashboard--show-commit sha root)))))
+
 (defun waves-dashboard--wave-vnode (w collapsed-p on-toggle fold)
   "Return the section vnode for wave W.
 COLLAPSED-P folds it; ON-TOGGLE is the header click callback.  FOLD
@@ -1124,13 +1144,17 @@ beads."
            (funcall fold "merges" beads-closed)
            (mapcar
             (lambda (m)
-              (let ((head (format "    %s  %s  "
-                                  (format-time-string "%H:%M" (plist-get m :time))
-                                  (plist-get m :sha))))
-                (vui-text (waves-dashboard--hang
-                           (concat head (string-remove-prefix
-                                         "Merge " (plist-get m :subject)))
-                           (length head)))))
+              (let* ((sha (plist-get m :sha))
+                     (head (format "    %s  %s  "
+                                   (format-time-string "%H:%M" (plist-get m :time))
+                                   sha))
+                     (line (waves-dashboard--hang
+                            (concat head (string-remove-prefix
+                                          "Merge " (plist-get m :subject)))
+                            (length head))))
+                (if sha
+                    (waves-dashboard--merge-button line sha)
+                  (vui-text line))))
             merges)))
         (when opened
           (waves-dashboard--subsection
@@ -1154,8 +1178,10 @@ beads."
          (line (waves-dashboard--hang (concat head (or (plist-get e :text) ""))
                                       (length head)))
          (issue (plist-get e :issue))
-         (id (plist-get e :id)))
+         (id (plist-get e :id))
+         (sha (plist-get e :sha)))
     (cond
+     (sha (waves-dashboard--merge-button line sha))
      (issue
       (beads-section--plain-button
        (beads-section--propertize

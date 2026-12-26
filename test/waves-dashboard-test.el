@@ -68,6 +68,81 @@
     ;; Not a bead id before the colon: stays out of every wave.
     (should-not (cl-some (lambda (s) (string-prefix-p "Merge cssfix" s)) subjects))))
 
+;; Merge lines open their commit in magit (stubbed here).
+
+(defun wdt--visit (make-vnode root)
+  "Render the result of MAKE-VNODE for the project at ROOT, then press its button from elsewhere.
+Return (SHA DIRECTORY) as `magit-show-commit' saw them, or (bead ID)."
+  (let (seen)
+    (with-temp-buffer
+      (setq-local waves-dashboard--root root)
+      (let ((default-directory "/elsewhere/render/"))
+        (vui--render-vnode (funcall make-vnode)))
+      (goto-char (point-min))
+      (forward-char 4)
+      (let ((button (button-at (point))))
+        (should button)
+        ;; The press must not depend on this buffer's root or directory.
+        (kill-local-variable 'waves-dashboard--root)
+        (let ((default-directory "/elsewhere/press/"))
+          (cl-letf (((symbol-function 'magit-show-commit)
+                     (lambda (sha &rest _) (setq seen (list sha default-directory))))
+                    ((symbol-function 'beads-show)
+                     (lambda (id &rest _) (setq seen (list 'bead id)))))
+            (push-button (point))))))
+    seen))
+
+(defun wdt--merge-event (sha)
+  (list :time 1.0 :wave "1" :kind "merged" :id "demo-a" :sha sha :text "x"))
+
+(ert-deftest waves-dashboard-merge-line-opens-commit ()
+  (let ((w (waves-dashboard-wave--make
+            :name "1" :state 'done
+            :merges '((:sha "abc1234" :time 1.0 :subject "Merge demo-a")))))
+    ;; Only the merges subsection, so its line is the first thing rendered.
+    (cl-letf (((symbol-function 'waves-dashboard--subsection)
+               (lambda (title _face _fold children)
+                 (if (string-prefix-p "Merges" title)
+                     (car children)
+                   (vui-fragment))))
+              ((symbol-function 'beads-dashboard--section-header)
+               (lambda (&rest _) (vui-fragment))))
+      (should (equal (wdt--visit (lambda ()
+                                   (waves-dashboard--wave-vnode
+                                    w nil #'ignore
+                                    (lambda (_ d) (cons d #'ignore))))
+                                 "/proj/")
+                     '("abc1234" "/proj/"))))))
+
+(ert-deftest waves-dashboard-merged-event-opens-commit ()
+  (let ((merged (cl-find "merged" (waves-dashboard--events (wdt--model))
+                         :key (lambda (e) (plist-get e :kind)) :test #'equal)))
+    (should (plist-get merged :sha))
+    (should (equal (wdt--visit (lambda () (waves-dashboard--event-vnode merged))
+                               "/proj/")
+                   (list (plist-get merged :sha) "/proj/")))))
+
+(ert-deftest waves-dashboard-merged-event-without-sha-opens-bead ()
+  (should (equal (wdt--visit (lambda ()
+                               (waves-dashboard--event-vnode (wdt--merge-event nil)))
+                             "/proj/")
+                 '(bead "demo-a"))))
+
+;; Pressed through the button, so vui's error wrapping is in the path too.
+(ert-deftest waves-dashboard-merge-line-without-magit ()
+  (let (said)
+    (with-temp-buffer
+      (vui--render-vnode (waves-dashboard--event-vnode
+                          (wdt--merge-event "abc1234")))
+      (goto-char (+ (point-min) 4))
+      (cl-letf (((symbol-function 'magit-show-commit) nil)
+                ((symbol-function 'message)
+                 (lambda (fmt &rest args) (setq said (apply #'format fmt args)))))
+        (let ((load-path nil)
+              (features (remq 'magit features)))
+          (push-button (point)))))
+    (should (equal said "Install magit to view commit abc1234"))))
+
 (ert-deftest waves-dashboard-queued-waves-last ()
   (let* ((waves (wdt--model))
          (states (mapcar #'waves-dashboard-wave-state waves))
