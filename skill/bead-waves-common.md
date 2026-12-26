@@ -31,7 +31,7 @@ eligible; only its implementation is gated.
 **CI does not hold up the next wave** (owner, 2026-12-26, accepting the risk of
 building on broken code). Where a project has CI, read the latest result, status
 only, when picking a wave. Red: file a bead for it and put it first in the wave.
-Nor does CI hold up a deploy the owner has asked for.
+Nor does it hold up a deploy.
 
 **Dispatch** one wave-runner per wave. If it dies, dispatch a new one (reference:
 "Resume a stopped wave").
@@ -48,10 +48,10 @@ cap. A stated budget is binding. Stop or hand off only between waves, with beads
 synced and a short summary: merged, deployed, planned, waiting on the owner.
 
 ## The wave-runner
-Owns the wave from claim to pushed: workers in parallel (own worktree each) ->
+Owns the wave from claim to deployed: workers in parallel (own worktree each) ->
 merge to main -> tests -> review -> fixes -> tests -> close -> sweep -> push ->
-report. It returns when the suite is green on the merged tree and main is pushed,
-or says what is red or blocked and why.
+deploy -> report. It returns when the suite is green on the merged tree and main
+is pushed and deployed, or says what is red or blocked and why.
 
 - **Merge.** Main means the project's main branch, also when the session runs on
   another branch or worktree; the prompt then says whether that branch's own
@@ -66,10 +66,17 @@ or says what is red or blocked and why.
   when green, never by force. Remote moved on: merge it, re-run the suite, push
   again. This is the explicit request that the "Conservative (default)" beads text
   in each CLAUDE.md asks for; only a project's own rule against pushing overrides
-  it. It does not approve a deploy.
-- **Push errors.** If the error says to repeat the identical call, do that once:
-  it is not a refusal. If that is refused too, don't work around it. Report "not pushed" with the exact command; the main thread, which
-  holds the owner's instruction, runs that one command.
+  it.
+- **Deploy** after the push, without asking (owner, 2026-12-26), when green and the
+  project has a deploy procedure: follow it, check the live result as it says,
+  then `wave deployed <N>`. If the live check fails, roll back by that procedure
+  and report. Don't deploy, but report why, when the project has a stricter
+  deploy rule, the deploy needs the owner (kluis locked, a secret to set), or it
+  would delete data that cannot be restored.
+- **Push or deploy errors.** If the error says to repeat the identical call, do
+  that once: it is not a refusal. If that is refused too, don't work around it.
+  Report "not pushed" or "not deployed" with the exact command; the main thread,
+  which holds the owner's instruction, runs that one command.
 - **Green** means the tests the project's CLAUDE.md asks for before a merge, not
   what CI runs after the push.
 

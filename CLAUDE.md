@@ -62,7 +62,9 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 **After every bead-waves wave, commit and push without asking** (owner,
 2026-12-25), and sync beads if a remote is set up. This is the explicit request
 the Beads block above calls for. Only when the test suite is green, and never by
-force. It does not approve a deploy. Outside waves, the Beads block applies.
+force. Then deploy without asking, if this project has a deploy procedure
+(owner, 2026-12-26); a stricter deploy rule in this file still wins. Outside waves, the
+Beads block applies.
 
 ## Build & Test
 

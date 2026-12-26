@@ -39,6 +39,6 @@ A reviewer has a cost cap: see "Reviewer cost cap" in `bead-waves-reference.md`.
 
 ## Shell-only chores
 The workflow sandbox has no shell. When it returns, dispatch one shell-capable
-`worker` for the rest of the runner's job: sweep, bookkeeping, push.
+`worker` for the rest of the runner's job: sweep, bookkeeping, push, deploy.
 
 `history.md` is the old long version, for grepping only.
