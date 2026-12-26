@@ -88,10 +88,14 @@ text it continues (an issue's title, a merge's subject). Set
 - **Use:** `M-x waves-dashboard` in a beads project (see
   [Reading the dashboard](#reading-the-dashboard)).
 - **Upgrade:** `M-x package-vc-upgrade RET waves-dashboard`, or
-  `M-x package-vc-upgrade-all`. A running Emacs keeps the old keymap after an
-  upgrade (`defvar-keymap` doesn't redefine an existing map), and an open
-  dashboard keeps running the code it was opened with, so restart Emacs
-  after upgrading.
+  `M-x package-vc-upgrade-all`. The upgrade reloads the package, which
+  rebuilds open dashboards: they fetch their data again and keep their folds,
+  toggles, sort, auto-refresh and (by line number) cursor position. New keys
+  are bound, except on a key you have given to another command; a key that a
+  release drops stays bound until you restart. The same happens with
+  `M-x load-library RET waves-dashboard`, or `eval-buffer` on the source, but
+  not when you evaluate single definitions. Restart Emacs if an upgrade also
+  brings a new beads.el or vui, or if a dashboard still misbehaves.
 - **Check the install:** `M-x locate-library RET waves-dashboard` should
   point into `~/.emacs.d/elpa/waves-dashboard/`.
 - **Uninstall:** `M-x package-delete RET waves-dashboard`, and remove the

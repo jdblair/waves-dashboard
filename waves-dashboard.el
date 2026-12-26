@@ -815,6 +815,9 @@ Mirrors the root component's `tokens' state for the render functions.")
 (defvar-local waves-dashboard--timer nil
   "Auto-refresh timer of this dashboard buffer, or nil when off.")
 
+(defvar-local waves-dashboard--saved-view nil
+  "Point and window positions to restore once reloaded data arrives.")
+
 (defun waves-dashboard--fmt-time (time &optional approx)
   "Format float TIME for display; prefix ~ when APPROX."
   (if time
@@ -1278,6 +1281,9 @@ MODE is nil, `totals' or `priority'."
          (waves (if (eq status 'ready)
                     (setq waves-dashboard--last-data (plist-get async :data))
                   waves-dashboard--last-data))
+         (_ (when (and waves-dashboard--saved-view (eq status 'ready))
+              ;; Deferred: vui puts point back itself after this render.
+              (run-at-time 0 nil #'waves-dashboard--restore-view buffer)))
          (header (vui-hstack :spacing 0
                    (vui-text "Waves-Dashboard" :face 'bold)
                    (vui-text " — " :face 'shadow)
@@ -1421,17 +1427,20 @@ Works with vui before and after `vui--buffer-root' existed."
     (cancel-timer waves-dashboard--timer))
   (setq waves-dashboard--timer nil))
 
+(defun waves-dashboard--start-timer ()
+  "Start this buffer's auto-refresh timer."
+  (let ((secs waves-dashboard-refresh-interval))
+    (setq waves-dashboard--timer
+          (run-with-timer secs secs #'waves-dashboard--tick (current-buffer)))
+    (add-hook 'kill-buffer-hook #'waves-dashboard--stop-timer nil t)))
+
 (defun waves-dashboard-toggle-auto-refresh ()
   "Toggle reloading every `waves-dashboard-refresh-interval' seconds.
 Only a visible buffer is reloaded; the timer dies with the buffer."
   (interactive)
   (if waves-dashboard--timer
       (waves-dashboard--stop-timer)
-    (let ((buffer (current-buffer))
-          (secs waves-dashboard-refresh-interval))
-      (setq waves-dashboard--timer
-            (run-with-timer secs secs #'waves-dashboard--tick buffer))
-      (add-hook 'kill-buffer-hook #'waves-dashboard--stop-timer nil t)))
+    (waves-dashboard--start-timer))
   (message "Waves auto-refresh %s"
            (if waves-dashboard--timer
                (format "on (every %ds)" waves-dashboard-refresh-interval)
@@ -1504,24 +1513,36 @@ Shipped and done waves are folded to their headers."
   (waves-dashboard--set-folds nil nil))
 
 (defvar-keymap waves-dashboard-mode-map
-  :parent beads-section-mode-map
-  "g" #'waves-dashboard-refresh
-  "t" #'waves-dashboard-toggle-view
-  "T" #'waves-dashboard-cycle-totals
-  "$" #'waves-dashboard-toggle-tokens
-  "s" #'waves-dashboard-cycle-sort
-  "S" #'waves-dashboard-reverse-sort
-  "w" #'waves-dashboard-cycle-wave-sort
-  "W" #'waves-dashboard-reverse-wave-sort
-  "e" #'waves-dashboard-toggle-emoji
-  "C" #'waves-dashboard-collapse-all
-  "E" #'waves-dashboard-expand-all
-  "1" #'waves-dashboard-level-1
-  "2" #'waves-dashboard-level-2
-  "3" #'waves-dashboard-level-3
-  "4" #'waves-dashboard-level-4
-  "a" #'waves-dashboard-toggle-auto-refresh
-  "q" #'quit-window)
+  :parent beads-section-mode-map)
+
+;; Bound outside `defvar-keymap', which leaves an existing map alone, so
+;; that reloading a newer version binds its new keys.
+(let ((own (copy-keymap waves-dashboard-mode-map)))
+  (set-keymap-parent own nil)
+  (pcase-dolist (`(,key . ,command)
+                 '(("g" . waves-dashboard-refresh)
+                   ("t" . waves-dashboard-toggle-view)
+                   ("T" . waves-dashboard-cycle-totals)
+                   ("$" . waves-dashboard-toggle-tokens)
+                   ("s" . waves-dashboard-cycle-sort)
+                   ("S" . waves-dashboard-reverse-sort)
+                   ("w" . waves-dashboard-cycle-wave-sort)
+                   ("W" . waves-dashboard-reverse-wave-sort)
+                   ("e" . waves-dashboard-toggle-emoji)
+                   ("C" . waves-dashboard-collapse-all)
+                   ("E" . waves-dashboard-expand-all)
+                   ("1" . waves-dashboard-level-1)
+                   ("2" . waves-dashboard-level-2)
+                   ("3" . waves-dashboard-level-3)
+                   ("4" . waves-dashboard-level-4)
+                   ("a" . waves-dashboard-toggle-auto-refresh)
+                   ("q" . quit-window)))
+    ;; Keep a key the user has given to some other command.
+    (let ((old (keymap-lookup own key)))
+      (when (or (null old)
+                (and (symbolp old)
+                     (string-prefix-p "waves-dashboard-" (symbol-name old))))
+        (keymap-set waves-dashboard-mode-map key command)))))
 
 (define-derived-mode waves-dashboard-mode beads-section-mode "Waves"
   "Major mode for the bead-waves dashboard.
@@ -1592,6 +1613,94 @@ With prefix argument PICK, prompt for the project."
                                 :project-root root)
                  (buffer-name)))
     (pop-to-buffer buf)))
+
+;;; Reloading
+
+;; A mounted dashboard holds closures and structs made by the code that
+;; mounted it, which a newer version of this file cannot safely use.  So
+;; loading the file rebuilds every open dashboard at once, leaving no
+;; time in which the two are mixed.
+
+(defun waves-dashboard--kill-loads ()
+  "Kill running load processes without running their sentinels."
+  (dolist (proc (process-list))
+    (when (string-match-p "\\`waves-dashboard\\(?: stderr\\)?\\(?:<[0-9]+>\\)?\\'"
+                          (process-name proc))
+      (let ((buffer (process-buffer proc))
+            (kill-buffer-query-functions nil))
+        (set-process-sentinel proc #'ignore)
+        (delete-process proc)
+        (when (buffer-live-p buffer)
+          (kill-buffer buffer))))))
+
+(defun waves-dashboard--line-column (pos)
+  "Return POS as a (LINE . COLUMN) pair."
+  (save-excursion
+    (goto-char pos)
+    (cons (line-number-at-pos) (- pos (line-beginning-position)))))
+
+(defun waves-dashboard--position (line-column)
+  "Return the buffer position nearest to LINE-COLUMN."
+  (save-excursion
+    (goto-char (point-min))
+    (forward-line (1- (car line-column)))
+    (min (+ (point) (cdr line-column)) (line-end-position))))
+
+(defun waves-dashboard--save-view ()
+  "Return the point and window positions of the current buffer."
+  (cons (waves-dashboard--line-column (point))
+        (mapcar (lambda (win)
+                  (list win
+                        (waves-dashboard--line-column (window-point win))
+                        (waves-dashboard--line-column (window-start win))))
+                (get-buffer-window-list (current-buffer) nil t))))
+
+(defun waves-dashboard--restore-view (buffer)
+  "Put point and windows of BUFFER back where they were before a reload."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (when-let* ((view waves-dashboard--saved-view))
+        (setq waves-dashboard--saved-view nil)
+        (goto-char (waves-dashboard--position (car view)))
+        (pcase-dolist (`(,win ,point ,start) (cdr view))
+          (when (and (window-live-p win) (eq (window-buffer win) buffer))
+            (set-window-start win (waves-dashboard--position start) t)
+            (set-window-point win (waves-dashboard--position point))))))))
+
+(defun waves-dashboard--remount ()
+  "Mount the current dashboard again, keeping its view state."
+  (let ((old (copy-sequence (vui-instance-state (waves-dashboard--root))))
+        (auto waves-dashboard--timer))
+    ;; A reload before the data came back keeps the first saved view.
+    (unless waves-dashboard--saved-view
+      (setq waves-dashboard--saved-view (waves-dashboard--save-view)))
+    (waves-dashboard--stop-timer)
+    (setq waves-dashboard--last-data nil)
+    (cl-letf (((symbol-function 'switch-to-buffer) #'ignore))
+      (vui-mount (vui-component 'waves-dashboard--root-component
+                                :project-root waves-dashboard--root)
+                 (buffer-name)))
+    (when auto (waves-dashboard--start-timer))
+    ;; Not `:generation': changing it would start a second load.
+    (let* ((root (waves-dashboard--root))
+           (state (vui-instance-state root)))
+      (cl-loop for (key value) on old by #'cddr
+               when (and (not (eq key :generation)) (plist-member state key))
+               do (setq state (plist-put state key value)))
+      (setf (vui-instance-state root) state)
+      (vui--rerender-instance root))))
+
+(defun waves-dashboard--reload ()
+  "Rebuild every open dashboard with the code just loaded."
+  (waves-dashboard--kill-loads)
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer
+      (when (and (eq major-mode 'waves-dashboard-mode)
+                 (waves-dashboard--root))
+        (with-demoted-errors "waves-dashboard reload: %S"
+          (waves-dashboard--remount))))))
+
+(waves-dashboard--reload)
 
 (provide 'waves-dashboard)
 ;;; waves-dashboard.el ends here
