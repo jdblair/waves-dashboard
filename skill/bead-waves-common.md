@@ -28,6 +28,10 @@ or access.
 show these. A design bead whose deliverable is options plus a recommendation is
 eligible; only its implementation is gated.
 
+**CI does not hold up the next wave** (owner, 2026-12-26, accepting the risk of
+building on broken code). Where a project has CI, read the latest result, status
+only, when picking a wave. Red: file a bead for it and put it first in the wave.
+
 **Dispatch** one wave-runner per wave. If it dies, dispatch a new one (reference:
 "Resume a stopped wave").
 
@@ -61,6 +65,11 @@ or says what is red or blocked and why.
   again. This is the explicit request that the "Conservative (default)" beads text
   in each CLAUDE.md asks for; only a project's own rule against pushing overrides
   it. It does not approve a deploy.
+- **Push blocked by the permission check** (common for subagents): don't work
+  around it. Report "not pushed" with the exact command; the main thread, which
+  holds the owner's instruction, runs that one command.
+- **Green** means the tests the project's CLAUDE.md asks for before a merge, not
+  what CI runs after the push.
 
 ## Prompts and reports
 Every prompt includes:
