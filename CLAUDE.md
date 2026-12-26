@@ -66,13 +66,12 @@ force. It does not approve a deploy. Outside waves, the Beads block applies.
 
 ## Build & Test
 
-_Add your build and test commands here_
-
 ```bash
-# Example:
-# npm install
-# npm test
+make test    # ERT and the Python tests for bin/wave
+make check   # byte-compile waves-dashboard.el with all warnings shown
 ```
+
+Both must pass before a merge.
 
 ## Architecture Overview
 

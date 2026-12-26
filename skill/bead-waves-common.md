@@ -31,6 +31,7 @@ eligible; only its implementation is gated.
 **CI does not hold up the next wave** (owner, 2026-12-26, accepting the risk of
 building on broken code). Where a project has CI, read the latest result, status
 only, when picking a wave. Red: file a bead for it and put it first in the wave.
+Nor does CI hold up a deploy the owner has asked for.
 
 **Dispatch** one wave-runner per wave. If it dies, dispatch a new one (reference:
 "Resume a stopped wave").
@@ -55,6 +56,7 @@ or says what is red or blocked and why.
 - **Merge.** Main means the project's main branch, also when the session runs on
   another branch or worktree; the prompt then says whether that branch's own
   commits go to main too. Never merge a change that makes a latent bug reachable.
+  When the wave has no review, skim each diff before merging it.
 - **Fixes** go back to the owning worker by message, not to a fresh agent.
 - **Sweep** merged worktrees only after the last merge. `rm
   <worktree>/ui/node_modules` (no trailing slash) before `git worktree remove
@@ -65,8 +67,8 @@ or says what is red or blocked and why.
   again. This is the explicit request that the "Conservative (default)" beads text
   in each CLAUDE.md asks for; only a project's own rule against pushing overrides
   it. It does not approve a deploy.
-- **Push blocked by the permission check** (common for subagents): don't work
-  around it. Report "not pushed" with the exact command; the main thread, which
+- **Push errors.** If the error says to repeat the identical call, do that once:
+  it is not a refusal. If that is refused too, don't work around it. Report "not pushed" with the exact command; the main thread, which
   holds the owner's instruction, runs that one command.
 - **Green** means the tests the project's CLAUDE.md asks for before a merge, not
   what CI runs after the push.
